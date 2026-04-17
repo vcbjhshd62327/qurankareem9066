@@ -74,8 +74,8 @@
   <div id="book" class="book"></div>
 
   <div class="navigation">
-    <button onclick="$('#book').turn('previous')">⬅ السابق</button>
-    <button onclick="$('#book').turn('next')">التالي ➡</button>
+    <button onclick="prevPage()">⬅ السابق</button>
+    <button onclick="nextPage()">التالي ➡</button>
   </div>
 
   <div id="bookmarks"></div>
@@ -85,6 +85,7 @@
   <script>
     let quranData = null;
     let currentSurah = 0;
+    let currentPage = 1;
     let bookmarks = [];
 
     async function loadQuran() {
@@ -98,11 +99,13 @@
 
     function populateSurahList() {
       const list = document.getElementById("surah-list");
+      list.innerHTML = "";
       quranData.forEach((surah, index) => {
         const li = document.createElement("li");
         li.textContent = surah.name;
         li.onclick = () => {
           currentSurah = index;
+          currentPage = 1;
           renderBook();
           toggleSurahList();
         };
@@ -171,7 +174,40 @@
       }
     }
 
+    function nextPage() {
+      const surah = quranData[currentSurah];
+      const totalPages = Math.ceil(surah.ayahs.length / 10);
+
+      if (currentPage < totalPages) {
+        currentPage++;
+        $('#book').turn('page', currentPage);
+      } else {
+        if (currentSurah < quranData.length - 1) {
+          currentSurah++;
+          currentPage = 1;
+          renderBook();
+          $('#book').turn('page', currentPage);
+        }
+      }
+    }
+
+    function prevPage() {
+      if (currentPage > 1) {
+        currentPage--;
+        $('#book').turn('page', currentPage);
+      } else {
+        if (currentSurah > 0) {
+          currentSurah--;
+          const surah = quranData[currentSurah];
+          currentPage = Math.ceil(surah.ayahs.length / 10);
+          renderBook();
+          $('#book').turn('page', currentPage);
+        }
+      }
+    }
+
     $('#book').on('turned', function(event, page) {
+      currentPage = page;
       localStorage.setItem("lastPage", JSON.stringify({surah: currentSurah, page}));
     });
 
