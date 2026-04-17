@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>المصحف الشريف</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/turn.js/4/turn.min.css">
+  <style>
+    body {
+      margin: 0;
+      font-family: 'UthmanicHafs', serif;
+      background-color: #111;
+      color: #f5f5f5;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px;
+      border-bottom: 2px solid gold;
+    }
+    header .menu { cursor: pointer; font-size: 24px; }
+    header .info { text-align: center; flex: 1; }
+    header .info h2 { margin: 0; color: gold; }
+    .book { width: 90%; height: 80vh; margin: 20px auto; }
+    .page {
+      border: 4px solid gold;
+      border-radius: 15px;
+      padding: 20px;
+      text-align: center;
+      position: relative;
+      background: #222;
+      overflow-y: auto;
+    }
+    .page-number {
+      position: absolute;
+      bottom: -25px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111;
+      border: 2px solid gold;
+      border-radius: 50%;
+      padding: 10px;
+      color: gold;
+    }
+    .bismillah { margin: 20px 0; font-size: 22px; color: gold; }
+    .navigation { display: flex; justify-content: space-between; margin: 20px; }
+    .navigation button {
+      background: gold; border: none; padding: 10px 20px;
+      cursor: pointer; font-size: 18px; border-radius: 8px;
+    }
+    .surah-list {
+      display: none; position: absolute; top: 50px; left: 10px;
+      background: #222; border: 2px solid gold; padding: 10px;
+      max-height: 400px; overflow-y: scroll;
+    }
+    .surah-list li { list-style: none; padding: 5px; cursor: pointer; color: gold; }
+    .bookmark {
+      background: crimson; color: #fff; padding: 5px 10px;
+      border-radius: 8px; cursor: pointer; margin: 5px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="menu" onclick="toggleSurahList()">☰</div>
+    <div class="info">
+      <h2 id="surah-name">المصحف الشريف</h2>
+      <span id="juz-number">الجزء 1</span>
+    </div>
+  </header>
+
+  <ul class="surah-list" id="surah-list"></ul>
+
+  <div id="book" class="book"></div>
+
+  <div class="navigation">
+    <button onclick="$('#book').turn('previous')">⬅ السابق</button>
+    <button onclick="$('#book').turn('next')">التالي ➡</button>
+  </div>
+
+  <div id="bookmarks"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/turn.js/4/turn.min.js"></script>
+  <script>
+    let quranData = null;
+    let currentSurah = 0;
+    let bookmarks = [];
+
+    async function loadQuran() {
+      const res = await fetch("https://api.alquran.cloud/v1/quran/ar");
+      const data = await res.json();
+      quranData = data.data.surahs;
+      populateSurahList();
+      renderBook();
+      loadLastPage();
+    }
+
+    function populateSurahList() {
+      const list = document.getElementById("surah-list");
+      quranData.forEach((surah, index) => {
+        const li = document.createElement("li");
+        li.textContent = surah.name;
+        li.onclick = () => {
+          currentSurah = index;
+          renderBook();
+          toggleSurahList();
+        };
+        list.appendChild(li);
+      });
+    }
+
+    function renderBook() {
+      const book = document.getElementById("book");
+      book.innerHTML = "";
+      const surah = quranData[currentSurah];
+      const totalPages = Math.ceil(surah.ayahs.length / 10);
+
+      for (let i = 0; i < totalPages; i++) {
+        const page = document.createElement("div");
+        page.className = "page";
+        const ayahs = surah.ayahs.slice(i*10, (i+1)*10);
+        page.innerHTML = `
+          <div class="bismillah">بسم الله الرحمن الرحيم</div>
+          ${ayahs.map(a => `<p>${a.text}</p>`).join("")}
+          <div class="page-number">${i+1}</div>
+          <button class="bookmark" onclick="addBookmark(${i+1})">📌 Bookmark</button>
+        `;
+        book.appendChild(page);
+      }
+
+      $('#book').turn({
+        width: $('#book').width(),
+        height: $('#book').height(),
+        autoCenter: true
+      });
+    }
+
+    function toggleSurahList() {
+      const list = document.getElementById("surah-list");
+      list.style.display = list.style.display === "block" ? "none" : "block";
+    }
+
+    function addBookmark(page) {
+      bookmarks.push({surah: currentSurah, page});
+      localStorage.setItem("bookmarks", JSON.stringify(bookmarks));
+      renderBookmarks();
+    }
+
+    function renderBookmarks() {
+      const container = document.getElementById("bookmarks");
+      container.innerHTML = bookmarks.map(b => 
+        `<div class="bookmark" onclick="goToBookmark(${b.surah},${b.page})">
+          ${quranData[b.surah].name} - صفحة ${b.page}
+        </div>`).join("");
+    }
+
+    function goToBookmark(surah, page) {
+      currentSurah = surah;
+      renderBook();
+      $('#book').turn('page', page);
+    }
+
+    function loadLastPage() {
+      const last = localStorage.getItem("lastPage");
+      if(last) {
+        const {surah, page} = JSON.parse(last);
+        currentSurah = surah;
+        renderBook();
+        $('#book').turn('page', page);
+      }
+    }
+
+    $('#book').on('turned', function(event, page) {
+      localStorage.setItem("lastPage", JSON.stringify({surah: currentSurah, page}));
+    });
+
+    loadQuran();
+  </script>
+</body>
+</html>
